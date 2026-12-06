@@ -6,15 +6,15 @@ import {
   REMINDERS_BY_VEHICLE,
   SERVICE_INTERVAL_KM,
 } from './rules.ts';
-import type { Entry, Reminder, ReminderKind, Vehicle } from './types.ts';
+import type { Entry, EntryKind, Reminder, ReminderKind, Vehicle } from './types.ts';
 
-function latest(entries: Entry[], vehicleId: string, kind: ReminderKind): Entry | undefined {
-  return entries
-    .filter((e) => e.vehicleId === vehicleId && e.kind === kind)
-    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+const byDateDesc = (a: Entry, b: Entry) => (a.date < b.date ? 1 : -1);
+
+function latest(entries: Entry[], vehicleId: string, kind: EntryKind): Entry | undefined {
+  return entries.filter((e) => e.vehicleId === vehicleId && e.kind === kind).sort(byDateDesc)[0];
 }
 
-function currentKm(entries: Entry[], vehicleId: string): number | undefined {
+export function currentKm(entries: Entry[], vehicleId: string): number | undefined {
   const kms = entries.filter((e) => e.vehicleId === vehicleId && e.km != null).map((e) => e.km as number);
   return kms.length ? Math.max(...kms) : undefined;
 }
@@ -33,6 +33,7 @@ function roadTaxReminder(v: Vehicle, last: Entry | undefined, today: ISODate): R
   return {
     vehicleId: v.id,
     kind: 'roadTax',
+    startDate: `${year - 1}-12-31`,
     dueDate,
     notifyDate: `${year}-12-01`,
     daysLeft: daysBetween(today, dueDate),
@@ -40,25 +41,46 @@ function roadTaxReminder(v: Vehicle, last: Entry | undefined, today: ISODate): R
   };
 }
 
-export function nextReminder(v: Vehicle, entries: Entry[], kind: ReminderKind, today: ISODate): Reminder | null {
+function fromEntry(v: Vehicle, last: Entry, kind: ReminderKind, today: ISODate, leadDays: number): Reminder {
+  const dueDate =
+    last.nextDueDate ??
+    addMonths(last.date, last.intervalMonths ?? DEFAULT_INTERVAL_MONTHS[kind as Exclude<ReminderKind, 'roadTax'>]);
+  return {
+    vehicleId: v.id,
+    kind,
+    title: kind === 'other' ? last.title : undefined,
+    startDate: last.date,
+    dueDate,
+    notifyDate: addDays(dueDate, -leadDays),
+    daysLeft: daysBetween(today, dueDate),
+  };
+}
+
+export function nextReminder(
+  v: Vehicle,
+  entries: Entry[],
+  kind: Exclude<ReminderKind, 'other'>,
+  today: ISODate,
+  leadDays: number = NOTIFY_DAYS_BEFORE,
+): Reminder | null {
   const last = latest(entries, v.id, kind);
   if (kind === 'roadTax') return roadTaxReminder(v, last, today);
 
-  let dueDate: ISODate | undefined;
+  let reminder: Reminder | null = null;
   if (last) {
-    dueDate = last.nextDueDate ?? addMonths(last.date, last.intervalMonths ?? DEFAULT_INTERVAL_MONTHS[kind]);
+    reminder = fromEntry(v, last, kind, today, leadDays);
   } else if (kind === 'kteo' && v.firstRegistration) {
-    dueDate = addMonths(v.firstRegistration, FIRST_KTEO_MONTHS);
+    const dueDate = addMonths(v.firstRegistration, FIRST_KTEO_MONTHS);
+    reminder = {
+      vehicleId: v.id,
+      kind,
+      startDate: v.firstRegistration,
+      dueDate,
+      notifyDate: addDays(dueDate, -leadDays),
+      daysLeft: daysBetween(today, dueDate),
+    };
   }
-  if (!dueDate) return null; // nothing known yet for this item
-
-  const reminder: Reminder = {
-    vehicleId: v.id,
-    kind,
-    dueDate,
-    notifyDate: addDays(dueDate, -NOTIFY_DAYS_BEFORE),
-    daysLeft: daysBetween(today, dueDate),
-  };
+  if (!reminder) return null; // nothing known yet for this item
 
   if (kind === 'service' && last?.km != null) {
     reminder.dueKm = last.km + SERVICE_INTERVAL_KM;
@@ -68,10 +90,29 @@ export function nextReminder(v: Vehicle, entries: Entry[], kind: ReminderKind, t
   return reminder;
 }
 
+// "Άλλο" reminders: one per title (case-insensitive), from its latest entry.
+export function otherReminders(v: Vehicle, entries: Entry[], today: ISODate, leadDays: number = NOTIFY_DAYS_BEFORE): Reminder[] {
+  const latestByTitle = new Map<string, Entry>();
+  for (const e of entries.filter((x) => x.vehicleId === v.id && x.kind === 'other').sort(byDateDesc)) {
+    const key = (e.title ?? '').trim().toLowerCase();
+    if (!latestByTitle.has(key)) latestByTitle.set(key, e);
+  }
+  return [...latestByTitle.values()].map((e) => fromEntry(v, e, 'other', today, leadDays));
+}
+
 // All reminders for one vehicle, soonest first.
-export function upcomingReminders(v: Vehicle, entries: Entry[], today: ISODate): Reminder[] {
-  return REMINDERS_BY_VEHICLE[v.kind]
-    .map((kind) => nextReminder(v, entries, kind, today))
-    .filter((r): r is Reminder => r !== null)
-    .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
+export function upcomingReminders(v: Vehicle, entries: Entry[], today: ISODate, leadDays: number = NOTIFY_DAYS_BEFORE): Reminder[] {
+  const standard = REMINDERS_BY_VEHICLE[v.kind]
+    .filter((k): k is Exclude<ReminderKind, 'other'> => k !== 'other')
+    .map((kind) => nextReminder(v, entries, kind, today, leadDays))
+    .filter((r): r is Reminder => r !== null);
+  return [...standard, ...otherReminders(v, entries, today, leadDays)].sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
+}
+
+// 0..1: how much of the current period has passed (for the progress ring).
+export function periodProgress(r: Reminder): number {
+  if (!r.startDate) return r.daysLeft <= 0 ? 1 : 0;
+  const total = daysBetween(r.startDate, r.dueDate);
+  if (total <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - r.daysLeft / total));
 }

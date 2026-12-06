@@ -37,6 +37,8 @@ export function actionsFor(kind: ReminderKind, vehicle: VehicleKind): Action[] {
       ];
     case 'service':
       return [{ label: 'Συνεργείο κοντά', mapsQuery: workshop }];
+    case 'other':
+      return [];
   }
 }
 

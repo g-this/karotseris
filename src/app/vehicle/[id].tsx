@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { newId, parseDMY, parseNumber, toDMY } from '../../domain/input.ts';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { newId, parseNumber } from '../../domain/input.ts';
 import type { Vehicle, VehicleKind } from '../../domain/types.ts';
-import { formatDate, REMINDER_LABEL, VEHICLE_KIND_LABEL, todayISO } from '../../labels.ts';
+import { ENTRY_LABEL, formatDate, VEHICLE_KIND_LABEL, todayISO } from '../../labels.ts';
 import { useData } from '../../store/data.tsx';
 import { useTheme } from '../../theme.ts';
-import { Btn, Chip, Field, Row, Screen, Section } from '../../ui.tsx';
+import { Btn, Chip, DateField, Field, IconTile, Row, Screen, Section } from '../../ui.tsx';
 
 const KINDS: VehicleKind[] = ['car', 'ev', 'moto', 'scooter'];
 
@@ -23,15 +23,13 @@ export default function VehicleScreen() {
   const [year, setYear] = useState(existing?.year ? String(existing.year) : '');
   const [cc, setCc] = useState(existing?.cc ? String(existing.cc) : '');
   const [hp, setHp] = useState(existing?.hp ? String(existing.hp) : '');
-  const [firstReg, setFirstReg] = useState(existing?.firstRegistration ? toDMY(existing.firstRegistration) : '');
+  const [firstReg, setFirstReg] = useState<string | undefined>(existing?.firstRegistration);
   const [roadTax, setRoadTax] = useState(existing?.roadTaxAmount ? String(existing.roadTaxAmount) : '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const save = () => {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = 'Δώσε ένα όνομα (π.χ. Yaris)';
-    const firstRegistration = firstReg.trim() ? parseDMY(firstReg) : undefined;
-    if (firstRegistration === null) e.firstReg = 'Ημερομηνία ως ΗΗ/ΜΜ/ΕΕΕΕ';
     const nums = { year: parseNumber(year), cc: parseNumber(cc), hp: parseNumber(hp), roadTax: parseNumber(roadTax) };
     for (const [k, n] of Object.entries(nums)) if (n === null) e[k] = 'Μόνο αριθμός';
     setErrors(e);
@@ -43,9 +41,9 @@ export default function VehicleScreen() {
       name: name.trim(),
       plate: plate.trim() || undefined,
       year: nums.year ?? undefined,
-      cc: kind === 'scooter' ? undefined : nums.cc ?? undefined,
+      cc: kind === 'scooter' || kind === 'ev' ? undefined : nums.cc ?? undefined,
       hp: nums.hp ?? undefined,
-      firstRegistration: firstRegistration ?? undefined,
+      firstRegistration: kind === 'scooter' ? undefined : firstReg,
       roadTaxAmount: kind === 'scooter' ? undefined : nums.roadTax ?? undefined,
     };
     saveVehicle(v);
@@ -53,7 +51,7 @@ export default function VehicleScreen() {
   };
 
   const remove = () =>
-    Alert.alert('Διαγραφή οχήματος', `Να διαγραφεί το ${existing?.name} και όλο το ιστορικό του;`, [
+    Alert.alert('Διαγραφή οχήματος', `Να διαγραφεί το ${existing?.name} με όλο το ιστορικό και τα έγγραφά του;`, [
       { text: 'Άκυρο', style: 'cancel' },
       {
         text: 'Διαγραφή',
@@ -76,7 +74,7 @@ export default function VehicleScreen() {
     <Screen back title={existing ? existing.name : 'Νέο όχημα'} footer={<Btn label="Αποθήκευση" onPress={save} />}>
       <Row>
         {KINDS.map((k) => (
-          <Chip key={k} label={VEHICLE_KIND_LABEL[k]} selected={k === kind} onPress={() => setKind(k)} />
+          <Chip key={k} icon={k} label={VEHICLE_KIND_LABEL[k]} selected={k === kind} onPress={() => setKind(k)} />
         ))}
       </Row>
       <View style={styles.gap} />
@@ -85,15 +83,11 @@ export default function VehicleScreen() {
       <Field label="Έτος" value={year} onChangeText={setYear} keyboardType="number-pad" error={errors.year} />
       {kind !== 'scooter' ? (
         <>
-          <Field label="Κυβικά (cc)" value={cc} onChangeText={setCc} keyboardType="number-pad" error={errors.cc} />
+          {kind !== 'ev' ? (
+            <Field label="Κυβικά (cc)" value={cc} onChangeText={setCc} keyboardType="number-pad" error={errors.cc} />
+          ) : null}
           <Field label="Ίπποι (hp)" value={hp} onChangeText={setHp} keyboardType="number-pad" error={errors.hp} />
-          <Field
-            label="1η άδεια κυκλοφορίας (για το 1ο ΚΤΕΟ)"
-            value={firstReg}
-            onChangeText={setFirstReg}
-            placeholder="ΗΗ/ΜΜ/ΕΕΕΕ"
-            error={errors.firstReg}
-          />
+          <DateField label="1η άδεια κυκλοφορίας (για το 1ο ΚΤΕΟ)" value={firstReg} onChange={setFirstReg} clearable placeholder="προαιρετικό" />
           <Field
             label="Τέλη κυκλοφορίας / έτος (€) — κενό = χωρίς υπενθύμιση"
             value={roadTax}
@@ -108,34 +102,36 @@ export default function VehicleScreen() {
         <>
           <Section>Ιστορικό</Section>
           <Text style={[styles.muted, { color: t.muted }]}>
-            €{spentYear.toLocaleString('el-GR')} φέτος · €{spentAll.toLocaleString('el-GR')} συνολικά
+            €{spentYear.toLocaleString('el-GR')} φέτος · €{spentAll.toLocaleString('el-GR')} συνολικά · πάτα για επεξεργασία
           </Text>
           {history.length === 0 ? <Text style={[styles.muted, { color: t.muted }]}>Καμία καταχώριση ακόμα.</Text> : null}
           {history.map((e) => (
-            <View key={e.id} style={[styles.entry, { backgroundColor: t.surface }]}>
+            <Pressable
+              key={e.id}
+              accessibilityRole="button"
+              onPress={() =>
+                e.kind === 'odometer'
+                  ? Alert.alert('Ένδειξη χιλιομέτρων', 'Διαγραφή αυτής της ένδειξης;', [
+                      { text: 'Άκυρο', style: 'cancel' },
+                      { text: 'Διαγραφή', style: 'destructive', onPress: () => deleteEntry(e.id) },
+                    ])
+                  : router.push({ pathname: '/entry/new', params: { entryId: e.id } })
+              }
+              style={[styles.entry, { backgroundColor: t.surface }]}
+            >
+              <IconTile icon={e.kind} tone={t.tones[e.kind]} size={40} radius={12} />
               <View style={styles.entryText}>
-                <Text style={[styles.entryTitle, { color: t.text }]}>{REMINDER_LABEL[e.kind]}</Text>
+                <Text style={[styles.entryTitle, { color: t.text }]}>{e.kind === 'other' && e.title ? e.title : ENTRY_LABEL[e.kind]}</Text>
                 <Text style={[styles.muted, { color: t.muted }]}>
                   {[formatDate(e.date), e.cost != null && `€${e.cost}`, e.km != null && `${e.km.toLocaleString('el-GR')} χλμ`, e.note]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
               </View>
-              <Btn
-                small
-                variant="danger"
-                label="Διαγραφή"
-                onPress={() =>
-                  Alert.alert('Διαγραφή καταχώρισης', 'Σίγουρα;', [
-                    { text: 'Άκυρο', style: 'cancel' },
-                    { text: 'Διαγραφή', style: 'destructive', onPress: () => deleteEntry(e.id) },
-                  ])
-                }
-              />
-            </View>
+            </Pressable>
           ))}
           <View style={styles.gap} />
-          <Btn variant="danger" label="Διαγραφή οχήματος" onPress={remove} />
+          <Btn variant="danger" icon="trash" label="Διαγραφή οχήματος" onPress={remove} />
         </>
       ) : null}
     </Screen>
@@ -144,8 +140,8 @@ export default function VehicleScreen() {
 
 const styles = StyleSheet.create({
   gap: { height: 14 },
-  muted: { fontSize: 13, marginBottom: 6 },
-  entry: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, padding: 12, marginBottom: 6, gap: 10 },
+  muted: { fontSize: 13, marginBottom: 2 },
+  entry: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, padding: 12, marginBottom: 6, gap: 12 },
   entryText: { flex: 1 },
-  entryTitle: { fontSize: 16 },
+  entryTitle: { fontSize: 16, marginBottom: 2 },
 });

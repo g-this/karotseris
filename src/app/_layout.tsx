@@ -3,6 +3,18 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ensureNotificationPermission } from '../notifications.ts';
 import { DataProvider } from '../store/data.tsx';
+import { SettingsProvider } from '../store/settings.tsx';
+import { useTheme } from '../theme.ts';
+
+function ThemedStack() {
+  const t = useTheme();
+  return (
+    <>
+      <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }} />
+    </>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => {
@@ -10,9 +22,10 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <DataProvider>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </DataProvider>
+    <SettingsProvider>
+      <DataProvider>
+        <ThemedStack />
+      </DataProvider>
+    </SettingsProvider>
   );
 }

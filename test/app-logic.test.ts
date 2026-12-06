@@ -29,7 +29,7 @@ const data: AppData = {
 };
 
 test('backup round-trips and rejects foreign JSON', () => {
-  assert.deepEqual(parseBackup(serializeBackup(data)), data);
+  assert.deepEqual(parseBackup(serializeBackup(data)), { ...data, documents: [] });
   assert.equal(parseBackup('{"foo":1}'), null);
   assert.equal(parseBackup('not json'), null);
   assert.equal(parseBackup('{"vehicles":[{"id":"x","name":"y","kind":"truck"}],"entries":[]}'), null);

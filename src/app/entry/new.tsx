@@ -1,38 +1,44 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { actionsFor, runAction } from '../../actions.ts';
 import { addMonths } from '../../domain/dates.ts';
-import { newId, parseDMY, parseNumber, toDMY } from '../../domain/input.ts';
-import { nextReminder } from '../../domain/reminders.ts';
+import { newId, parseNumber } from '../../domain/input.ts';
+import { otherReminders, nextReminder } from '../../domain/reminders.ts';
 import { DEFAULT_INTERVAL_MONTHS, REMINDERS_BY_VEHICLE } from '../../domain/rules.ts';
 import type { Entry, ReminderKind } from '../../domain/types.ts';
-import { formatDate, REMINDER_LABEL, todayISO } from '../../labels.ts';
+import { ENTRY_LABEL, formatDate, todayISO } from '../../labels.ts';
 import { needsPro, useIsPro } from '../../pro.ts';
 import { useData } from '../../store/data.tsx';
+import { useSettings } from '../../store/settings.tsx';
 import { useTheme } from '../../theme.ts';
-import { Btn, Chip, Field, Row, Screen, Section } from '../../ui.tsx';
+import { Btn, Chip, DateField, Field, IconButton, Row, Screen, Section } from '../../ui.tsx';
 
-const INTERVAL_KINDS: ReminderKind[] = ['kteo', 'emissions', 'tires', 'service'];
-const KM_KINDS: ReminderKind[] = ['kteo', 'tires', 'service'];
+const INTERVAL_KINDS: ReminderKind[] = ['kteo', 'emissions', 'tires', 'service', 'other'];
+const KM_KINDS: ReminderKind[] = ['kteo', 'tires', 'service', 'other'];
 
-export default function NewEntry() {
+// New entry, or edit when ?entryId= is given.
+export default function EntryScreen() {
   const t = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ vehicleId: string; kind?: string }>();
-  const { data, addEntry } = useData();
+  const params = useLocalSearchParams<{ vehicleId?: string; kind?: string; entryId?: string }>();
+  const { data, saveEntry, deleteEntry } = useData();
+  const { leadDays } = useSettings();
   const isPro = useIsPro();
-  const vehicle = data.vehicles.find((v) => v.id === params.vehicleId) ?? data.vehicles[0];
-  const kinds = vehicle ? REMINDERS_BY_VEHICLE[vehicle.kind] : [];
-  const initialKind = kinds.includes(params.kind as ReminderKind) ? (params.kind as ReminderKind) : kinds[0];
+  const editing = data.entries.find((e) => e.id === params.entryId);
+  const vehicle = data.vehicles.find((v) => v.id === (editing?.vehicleId ?? params.vehicleId)) ?? data.vehicles[0];
+  const kinds: ReminderKind[] = vehicle ? [...REMINDERS_BY_VEHICLE[vehicle.kind], 'other'] : [];
+  const wanted = (editing?.kind ?? params.kind) as ReminderKind;
+  const initialKind = kinds.includes(wanted) ? wanted : kinds[0];
 
   const [kind, setKind] = useState<ReminderKind>(initialKind ?? 'service');
-  const [date, setDate] = useState(toDMY(todayISO()));
-  const [endDate, setEndDate] = useState('');
-  const [cost, setCost] = useState('');
-  const [km, setKm] = useState('');
-  const [note, setNote] = useState('');
-  const [months, setMonths] = useState<number | null>(null); // null = default for the kind
+  const [date, setDate] = useState<string | undefined>(editing?.date ?? todayISO());
+  const [endDate, setEndDate] = useState<string | undefined>(editing?.nextDueDate);
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [cost, setCost] = useState(editing?.cost != null ? String(editing.cost).replace('.', ',') : '');
+  const [km, setKm] = useState(editing?.km != null ? String(editing.km) : '');
+  const [note, setNote] = useState(editing?.note ?? '');
+  const [months, setMonths] = useState<number | null>(editing?.intervalMonths ?? null); // null = default for the kind
   const [customMonths, setCustomMonths] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -47,59 +53,94 @@ export default function NewEntry() {
   const defaultMonths = kind === 'roadTax' ? 12 : DEFAULT_INTERVAL_MONTHS[kind];
   const chosenMonths = months === -1 ? parseNumber(customMonths) : months ?? defaultMonths;
 
+  const pickKind = (k: ReminderKind) => {
+    if (k === 'other' && needsPro('custom', data.vehicles.length, isPro)) {
+      router.push('/pro');
+      return;
+    }
+    setKind(k);
+    setMonths(null);
+  };
+
   // Builds the entry from the form; returns null and shows errors if something is invalid.
   const build = (showErrors: boolean): Entry | null => {
     const e: Record<string, string> = {};
-    const iso = parseDMY(date);
-    if (!iso) e.date = 'Ημερομηνία ως ΗΗ/ΜΜ/ΕΕΕΕ';
-    const end = kind === 'insurance' && endDate.trim() ? parseDMY(endDate) : undefined;
-    if (end === null) e.endDate = 'Ημερομηνία ως ΗΗ/ΜΜ/ΕΕΕΕ';
+    if (!date) e.date = 'Επίλεξε ημερομηνία';
+    if (kind === 'other' && !title.trim()) e.title = 'Δώσε όνομα (π.χ. Μπαταρία)';
     const c = parseNumber(cost);
     if (c === null) e.cost = 'Μόνο αριθμός';
     const k = parseNumber(km);
     if (k === null) e.km = 'Μόνο αριθμός';
     if (INTERVAL_KINDS.includes(kind) && (chosenMonths == null || !(chosenMonths > 0))) e.months = 'Μήνες > 0';
     if (showErrors) setErrors(e);
-    if (Object.keys(e).length || !iso) return null;
+    if (Object.keys(e).length || !date) return null;
     return {
-      id: newId(),
+      id: editing?.id ?? newId(),
       vehicleId: vehicle.id,
       kind,
-      date: iso,
+      date,
+      title: kind === 'other' ? title.trim() : undefined,
       cost: c ?? undefined,
       km: KM_KINDS.includes(kind) ? k ?? undefined : undefined,
       note: note.trim() || undefined,
-      nextDueDate: end ?? undefined,
+      nextDueDate: kind === 'insurance' ? endDate : undefined,
       intervalMonths: INTERVAL_KINDS.includes(kind) ? (chosenMonths as number) : undefined,
     };
   };
 
   const preview = build(false);
-  const reminder = preview ? nextReminder(vehicle, [...data.entries, preview], kind, todayISO()) : null;
+  const others = data.entries.filter((e) => e.id !== preview?.id);
+  const reminder = preview
+    ? kind === 'other'
+      ? otherReminders(vehicle, [...others, preview], todayISO(), leadDays).find(
+          (r) => (r.title ?? '').toLowerCase() === (preview.title ?? '').toLowerCase(),
+        )
+      : nextReminder(vehicle, [...others, preview], kind, todayISO(), leadDays)
+    : null;
 
   const save = () => {
     const entry = build(true);
     if (!entry) return;
-    addEntry(entry);
+    saveEntry(entry);
     router.back();
   };
 
+  const remove = () =>
+    Alert.alert('Διαγραφή καταχώρισης', 'Σίγουρα;', [
+      { text: 'Άκυρο', style: 'cancel' },
+      {
+        text: 'Διαγραφή',
+        style: 'destructive',
+        onPress: () => {
+          deleteEntry(editing!.id);
+          router.back();
+        },
+      },
+    ]);
+
   const dateLabel = kind === 'roadTax' ? 'Ημερομηνία πληρωμής' : kind === 'insurance' ? 'Έναρξη συμβολαίου' : 'Ημερομηνία';
+  const actions = actionsFor(kind, vehicle.kind);
 
   return (
-    <Screen back title="Νέα καταχώριση" footer={<Btn label="Αποθήκευση" onPress={save} />}>
+    <Screen
+      back
+      title={editing ? 'Επεξεργασία' : 'Νέα καταχώριση'}
+      right={editing ? <IconButton icon="trash" label="Διαγραφή" onPress={remove} /> : undefined}
+      footer={<Btn label="Αποθήκευση" onPress={save} />}
+    >
       <Text style={[styles.vehicle, { color: t.muted }]}>{vehicle.name}</Text>
       <Row>
         {kinds.map((k) => (
-          <Chip key={k} label={REMINDER_LABEL[k]} selected={k === kind} onPress={() => { setKind(k); setMonths(null); }} />
+          <Chip key={k} icon={k} label={ENTRY_LABEL[k]} selected={k === kind} onPress={() => pickKind(k)} />
         ))}
       </Row>
       <View style={styles.gap} />
 
-      {kind === 'insurance' ? (
+      {kind === 'insurance' && !editing ? (
         <View style={styles.scan}>
           <Btn
             variant="tonal"
+            icon="camera"
             label="Σάρωση ασφαλιστηρίου"
             onPress={() =>
               needsPro('scan', data.vehicles.length, isPro)
@@ -109,14 +150,17 @@ export default function NewEntry() {
           />
         </View>
       ) : null}
-      <Field label={dateLabel} value={date} onChangeText={setDate} placeholder="ΗΗ/ΜΜ/ΕΕΕΕ" error={errors.date} />
+      {kind === 'other' ? (
+        <Field label="Όνομα υπενθύμισης" value={title} onChangeText={setTitle} placeholder="π.χ. Μπαταρία, Κάρτα στάθμευσης" error={errors.title} />
+      ) : null}
+      <DateField label={dateLabel} value={date} onChange={setDate} error={errors.date} />
       {kind === 'insurance' ? (
-        <Field
-          label={`Λήξη συμβολαίου (κενό = ${formatDate(addMonths(parseDMY(date) ?? todayISO(), 12))})`}
+        <DateField
+          label="Λήξη συμβολαίου"
           value={endDate}
-          onChangeText={setEndDate}
-          placeholder="ΗΗ/ΜΜ/ΕΕΕΕ"
-          error={errors.endDate}
+          onChange={setEndDate}
+          clearable
+          placeholder={`Κενό = ${formatDate(addMonths(date ?? todayISO(), 12))}`}
         />
       ) : null}
       <Field label="Κόστος (€)" value={cost} onChangeText={setCost} keyboardType="decimal-pad" error={errors.cost} />
@@ -131,7 +175,7 @@ export default function NewEntry() {
           <Row>
             <Chip label="1 έτος" selected={chosenMonths === 12 && months !== -1} onPress={() => setMonths(12)} />
             <Chip label="2 έτη" selected={chosenMonths === 24 && months !== -1} onPress={() => setMonths(24)} />
-            <Chip label="Άλλο" selected={months === -1} onPress={() => setMonths(-1)} />
+            <Chip label="Άλλο" selected={months === -1 || (months !== null && months !== 12 && months !== 24)} onPress={() => setMonths(-1)} />
           </Row>
           {months === -1 ? (
             <>
@@ -143,23 +187,34 @@ export default function NewEntry() {
       ) : null}
 
       {reminder ? (
-        <View style={[styles.preview, { backgroundColor: t.surface }]}>
+        <View style={[styles.preview, { backgroundColor: t.primaryContainer }]}>
           <Text style={[styles.previewText, { color: t.text }]}>
             {kind === 'roadTax' ? 'Επόμενη προθεσμία' : 'Λήξη'} {formatDate(reminder.dueDate)}
           </Text>
-          <Text style={[styles.previewSub, { color: t.muted }]}>
+          <Text style={[styles.previewSub, { color: t.text }]}>
             Ειδοποίηση {formatDate(reminder.notifyDate)}
             {reminder.dueKm ? ` · ή στα ${reminder.dueKm.toLocaleString('el-GR')} χλμ` : ''}
           </Text>
         </View>
       ) : null}
 
-      <Section>Χρήσιμα</Section>
-      <Row>
-        {actionsFor(kind, vehicle.kind).map((a) => (
-          <Btn key={a.label} small variant="tonal" label={a.affiliate ? `${a.label} ↗` : a.label} onPress={() => runAction(a)} />
-        ))}
-      </Row>
+      {actions.length ? (
+        <>
+          <Section>Χρήσιμα</Section>
+          <Row>
+            {actions.map((a) => (
+              <Btn
+                key={a.label}
+                small
+                variant="tonal"
+                icon={a.mapsQuery ? 'pin' : a.affiliate ? 'compare' : 'external'}
+                label={a.label}
+                onPress={() => runAction(a)}
+              />
+            ))}
+          </Row>
+        </>
+      ) : null}
     </Screen>
   );
 }

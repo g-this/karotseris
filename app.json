@@ -39,7 +39,8 @@
           "cameraPermission": "Ο Καροτσέρης χρησιμοποιεί την κάμερα για να διαβάσει το ασφαλιστήριο στο κινητό σου.",
           "photosPermission": "Ο Καροτσέρης διαβάζει τη φωτογραφία του ασφαλιστηρίου μόνο στο κινητό σου."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

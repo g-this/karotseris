@@ -33,13 +33,13 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 // Clears all scheduled reminders and schedules them again from the current data.
-export async function rescheduleAll(data: AppData): Promise<void> {
+export async function rescheduleAll(data: AppData, leadDays: number, hour: number): Promise<void> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
     const now = Date.now();
-    for (const n of plannedNotifications(data, todayISO())) {
+    for (const n of plannedNotifications(data, todayISO(), leadDays)) {
       const [y, m, d] = n.date.split('-').map(Number);
-      const when = new Date(y, m - 1, d, 9, 0, 0);
+      const when = new Date(y, m - 1, d, hour, 0, 0);
       if (when.getTime() <= now) continue;
       await Notifications.scheduleNotificationAsync({
         content: { title: n.title, body: n.body },
