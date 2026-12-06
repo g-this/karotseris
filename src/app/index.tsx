@@ -1,98 +1,103 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { entries, vehicles } from '../data/sample.ts';
+import { upcomingReminders } from '../domain/reminders.ts';
+import type { Reminder } from '../domain/types.ts';
+import { formatDate, REMINDER_LABEL, todayISO } from '../labels.ts';
+import { useTheme } from '../theme.ts';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+function detail(r: Reminder): string {
+  const parts = [formatDate(r.dueDate)];
+  if (r.amount) parts.push(`€${r.amount}`);
+  if (r.kmLeft != null) parts.push(`σε ${r.kmLeft.toLocaleString('el-GR')} χλμ`);
+  return parts.join(' · ');
 }
 
-export default function HomeScreen() {
+export default function Home() {
+  const t = useTheme();
+  const [vehicleId, setVehicleId] = useState(vehicles[0].id);
+  const vehicle = vehicles.find((v) => v.id === vehicleId)!;
+  const [next, ...rest] = upcomingReminders(vehicle, entries, todayISO());
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={[styles.screen, { backgroundColor: t.bg }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.brand, { color: t.text }]}>Καροτσέρης</Text>
+        <Text style={[styles.title, { color: t.text }]}>
+          Το γκαράζ <Text style={styles.titleBold}>σου</Text>
+        </Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {vehicles.map((v) => {
+            const selected = v.id === vehicleId;
+            return (
+              <Pressable
+                key={v.id}
+                onPress={() => setVehicleId(v.id)}
+                style={[
+                  styles.chip,
+                  { backgroundColor: selected ? t.primary : t.surfaceHigh, borderRadius: selected ? 24 : 14 },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: selected ? t.onPrimary : t.text }]}>{v.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        {next ? (
+          <View style={[styles.hero, { backgroundColor: t.primary }]}>
+            <Text style={[styles.heroLabel, { color: t.onPrimary }]}>ΕΠΟΜΕΝΟ</Text>
+            <Text style={[styles.heroTitle, { color: t.onPrimary }]}>{REMINDER_LABEL[next.kind]}</Text>
+            {next.daysLeft < 0 ? (
+              <Text style={[styles.heroDays, { color: t.onPrimary }]}>Έληξε</Text>
+            ) : (
+              <Text style={[styles.heroDays, { color: t.onPrimary }]}>
+                {next.daysLeft} <Text style={styles.heroDaysUnit}>ημέρες</Text>
+              </Text>
+            )}
+            <Text style={[styles.heroDetail, { color: t.onPrimary }]}>{detail(next)}</Text>
+          </View>
+        ) : (
+          <Text style={[styles.empty, { color: t.muted }]}>Δεν υπάρχουν υπενθυμίσεις ακόμα.</Text>
+        )}
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        {rest.length > 0 && <Text style={[styles.section, { color: t.text }]}>Προσεχώς</Text>}
+        {rest.map((r) => (
+          <View key={r.kind} style={[styles.row, { backgroundColor: t.surface }]}>
+            <View style={styles.rowText}>
+              <Text style={[styles.rowTitle, { color: t.text }]}>{REMINDER_LABEL[r.kind]}</Text>
+              <Text style={[styles.rowDetail, { color: t.muted }]}>{detail(r)}</Text>
+            </View>
+            <Text style={[styles.rowDays, { color: t.primaryText }]}>{r.daysLeft < 0 ? 'Έληξε' : `${r.daysLeft} ημ.`}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  screen: { flex: 1 },
+  content: { padding: 16, paddingBottom: 40 },
+  brand: { fontSize: 18, fontWeight: '600' },
+  title: { fontSize: 40, fontWeight: '300', letterSpacing: -1, marginTop: 16, marginBottom: 16 },
+  titleBold: { fontWeight: '700' },
+  chips: { gap: 8, paddingBottom: 16 },
+  chip: { height: 48, paddingHorizontal: 18, justifyContent: 'center' },
+  chipText: { fontSize: 15, fontWeight: '600' },
+  hero: { borderTopLeftRadius: 36, borderTopRightRadius: 36, borderBottomRightRadius: 36, borderBottomLeftRadius: 12, padding: 22 },
+  heroLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 1 },
+  heroTitle: { fontSize: 18, fontWeight: '500', marginTop: 6 },
+  heroDays: { fontSize: 64, fontWeight: '800', letterSpacing: -2, marginTop: 6 },
+  heroDaysUnit: { fontSize: 22, fontWeight: '500', letterSpacing: 0 },
+  heroDetail: { fontSize: 14, marginTop: 6 },
+  empty: { fontSize: 15, marginTop: 16 },
+  section: { fontSize: 20, fontWeight: '600', marginTop: 24, marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, padding: 14, marginBottom: 4 },
+  rowText: { flex: 1 },
+  rowTitle: { fontSize: 16 },
+  rowDetail: { fontSize: 13, marginTop: 2 },
+  rowDays: { fontSize: 13, fontWeight: '600' },
 });
