@@ -30,6 +30,11 @@ export interface Entry {
   intervalMonths?: number; // user choice on the form (1 year, 2 years, other)
 }
 
+export interface AppData {
+  vehicles: Vehicle[];
+  entries: Entry[];
+}
+
 export interface Reminder {
   vehicleId: string;
   kind: ReminderKind;

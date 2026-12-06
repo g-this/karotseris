@@ -1,5 +1,5 @@
 import type { ISODate } from './domain/dates.ts';
-import type { ReminderKind } from './domain/types.ts';
+import type { ReminderKind, VehicleKind } from './domain/types.ts';
 
 export const REMINDER_LABEL: Record<ReminderKind, string> = {
   kteo: 'ΚΤΕΟ',
@@ -8,6 +8,13 @@ export const REMINDER_LABEL: Record<ReminderKind, string> = {
   roadTax: 'Τέλη κυκλοφορίας',
   tires: 'Λάστιχα',
   service: 'Service',
+};
+
+export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = {
+  car: 'Αυτοκίνητο',
+  ev: 'Ηλεκτρικό',
+  moto: 'Μηχανή',
+  scooter: 'Πατίνι',
 };
 
 const MONTHS = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
