@@ -37,8 +37,17 @@ const COMPANIES: string[][] = [
   ['Grawe', 'GRAWE'],
 ];
 
+const GREEK_ACCENTS: Record<string, string> = { ά: 'α', έ: 'ε', ή: 'η', ί: 'ι', ϊ: 'ι', ΐ: 'ι', ό: 'ο', ύ: 'υ', ϋ: 'υ', ΰ: 'υ', ώ: 'ω' };
+
 function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  let out: string;
+  try {
+    out = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  } catch {
+    // Some JS engines lack normalize(); strip Greek accents by hand.
+    out = s.toLowerCase().replace(/[άέήίϊΐόύϋΰώ]/g, (c) => GREEK_ACCENTS[c] ?? c);
+  }
+  return out.toUpperCase();
 }
 
 function findDates(text: string): ISODate[] {

@@ -18,10 +18,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - run: node --test "test/**/*.test.ts"
       - run: npx expo prebuild -p android --no-install
-      - run: ./gradlew assembleRelease
+      # Test build: arm64 phones only, no code shrinking (avoids R8 stripping native-module classes).
+      - run: >
+          ./gradlew assembleRelease
+          -PreactNativeArchitectures=arm64-v8a
+          -Pandroid.enableMinifyInReleaseBuilds=false
+          -Pandroid.enableProguardInReleaseBuilds=false
+          -Pandroid.enableShrinkResourcesInReleaseBuilds=false
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
