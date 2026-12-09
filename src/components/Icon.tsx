@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import type { ReactNode } from 'react';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 

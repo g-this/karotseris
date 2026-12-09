@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, type ISODate } from './dates.ts';
 import {
   DEFAULT_INTERVAL_MONTHS,

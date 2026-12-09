@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup, serializeBackup } from '../src/domain/backup.ts';

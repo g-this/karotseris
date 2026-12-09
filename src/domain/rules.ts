@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import type { ReminderKind, VehicleKind } from './types.ts';
 
 // Which standard reminders each vehicle type gets ("other" is added by the user per vehicle).

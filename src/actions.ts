@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { Linking, Platform } from 'react-native';
 import type { ReminderKind, VehicleKind } from './domain/types.ts';
 

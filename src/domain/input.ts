@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import type { ISODate } from './dates.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');

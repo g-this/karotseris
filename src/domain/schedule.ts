@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { addDays, type ISODate } from './dates.ts';
 import { upcomingReminders } from './reminders.ts';
 import { LICENSE_NOTIFY_DAYS, NOTIFY_DAYS_BEFORE } from './rules.ts';

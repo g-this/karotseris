@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 // Pro features. Free: 1 vehicle, all standard reminders + notifications, licence reminder,
 // nearby/myCAR buttons, editing, km updates, this year's costs, backup, theme.
 // While PAYWALL_ENABLED is false (beta, before the store products exist) everything stays unlocked.

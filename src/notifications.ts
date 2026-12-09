@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { plannedNotifications } from './domain/schedule.ts';

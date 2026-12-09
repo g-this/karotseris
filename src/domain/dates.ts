@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 // Dates are plain 'YYYY-MM-DD' strings, calculated in UTC so time zones never shift a day.
 export type ISODate = string;
 

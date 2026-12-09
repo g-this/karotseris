@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { useTheme } from '../theme.ts';

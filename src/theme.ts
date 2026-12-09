@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { useColorScheme } from 'react-native';
 import type { EntryKind } from './domain/types.ts';
 import { useSettings } from './store/settings.tsx';

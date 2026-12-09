@@ -48,5 +48,7 @@
     "lint": "expo lint",
     "test:domain": "node --test \"test/**/*.test.ts\""
   },
-  "private": true
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Tzidis (https://github.com/g-this)"
 }

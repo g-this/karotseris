@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 // Shown instead of a crash when a screen throws. Uses fixed colours (no providers needed).

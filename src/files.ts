@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { Directory, File, Paths } from 'expo-file-system';
 
 // Copies a picked photo into the app's own storage so it stays after the picker cache is cleared.

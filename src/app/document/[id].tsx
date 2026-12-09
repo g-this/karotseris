@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Image, StyleSheet, Text } from 'react-native';
 import { DOC_TYPE_LABEL, formatDate } from '../../labels.ts';

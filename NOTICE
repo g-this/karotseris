@@ -1,0 +1,14 @@
+Karotseris — Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved.
+
+This product uses third-party open-source software, each under its own licence:
+
+- Expo and Expo modules (expo, expo-router, expo-notifications, expo-image-picker,
+  expo-file-system, …) — MIT License, Copyright (c) 2015-present 650 Industries, Inc.
+- React and React Native — MIT License, Copyright (c) Meta Platforms, Inc. and affiliates.
+- react-native-svg, react-native-safe-area-context, react-native-screens,
+  @react-navigation/*, @react-native-async-storage/async-storage,
+  @react-native-community/datetimepicker, expo-text-extractor — MIT License,
+  Copyright (c) their respective authors.
+
+The full licence texts are included with each package in node_modules/ and
+are bundled with distributed builds as required by those licences.

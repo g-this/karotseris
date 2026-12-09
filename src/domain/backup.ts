@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import type { AppData } from './types.ts';
 
 const VEHICLE_KINDS = ['car', 'ev', 'moto', 'scooter'];

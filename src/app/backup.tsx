@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import { useState } from 'react';
 import { Alert, Share, StyleSheet, Text } from 'react-native';
 import { parseBackup, serializeBackup } from '../domain/backup.ts';

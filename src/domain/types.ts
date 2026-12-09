@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Tzidis (github.com/g-this). All rights reserved. See LICENSE.
 import type { ISODate } from './dates.ts';
 
 export type VehicleKind = 'car' | 'ev' | 'moto' | 'scooter';
