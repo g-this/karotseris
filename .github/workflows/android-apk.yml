@@ -41,7 +41,7 @@ jobs:
         run: |
           ARGS="-PreactNativeArchitectures=arm64-v8a -Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enableProguardInReleaseBuilds=false -Pandroid.enableShrinkResourcesInReleaseBuilds=false"
           ./gradlew assembleRelease $ARGS || (sleep 20 && ./gradlew assembleRelease $ARGS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: karotseris-apk
           path: android/app/build/outputs/apk/release/*.apk
